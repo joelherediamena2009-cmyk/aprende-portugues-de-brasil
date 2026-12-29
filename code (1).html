@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>PlanMap</title>
+<style>
+:root{
+  --ink:#1d2430;--mute:#717a89;--line:#e6e8ec;
+  --acc:#2f54d4;--nav:#4f46e5;--ok:#0f9d68;--warn:#d97706;--del:#dc2626;--exp:#7c3aed
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:#ffffff;height:100vh;height:100dvh;display:flex;flex-direction:column;overscroll-behavior:none}
+header{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 16px;background:#ffffff;border-bottom:1px solid var(--line)}
+header b{font-size:18px;margin-right:14px;color:var(--acc)}
+main{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:20px;background:#ffffff}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;background:#ffffff;padding:5px 9px}
+button{cursor:pointer;font-weight:500;transition:transform .06s,filter .15s,box-shadow .15s}
+button:active{transform:scale(.98)}
+button:hover{filter:brightness(.96)}
+
+/* Botones con color manteniendo el fondo general blanco */
+.b-nav{background:#eef2ff;border-color:#c7d2fe;color:#3730a3}
+.b-nav.on{background:var(--nav);border-color:var(--nav);color:#ffffff;box-shadow:0 2px 8px #4f46e533}
+.pri{background:var(--acc);border-color:var(--acc);color:#ffffff;box-shadow:0 2px 8px #2f54d42e}
+.b-ok{background:var(--ok);border-color:var(--ok);color:#ffffff}
+.b-warn{background:#fffbeb;border-color:#fcd34d;color:#92400e}
+.b-exp{background:#f5f3ff;border-color:#ddd6fe;color:var(--exp)}
+.b-del{background:#fef2f2;border-color:#fecaca;color:var(--del)}
+.b-soft{background:#f1f5f9;border-color:#cbd5e1;color:#334155}
+
+.sp{flex:1}
+.wrap{max-width:960px;margin:auto}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.it{display:flex;gap:10px;align-items:center;padding:9px 12px;background:#ffffff;border:1px solid var(--line);border-left:4px solid;border-radius:8px;margin:6px 0}
+.it span{flex:1}.done span,.hecho .t{text-decoration:line-through;color:var(--mute)}small{color:var(--mute)}
+
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
+.cal>div{background:#ffffff;min-height:78px;padding:6px;cursor:pointer}.cal>.h{min-height:0;cursor:default;color:var(--mute);background:#f8fafc;font-weight:600}
+.cal>.off{color:#b5bbc5;background:#fcfcfd}.cal>.now{box-shadow:inset 0 0 0 2px var(--acc)}
+.bar{height:5px;border-radius:3px;margin-top:4px}progress{width:140px;height:6px}
+
+/* Tabla de rutina tipo horario escolar (scroll fluido en móvil) */
+.rut-wrap{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;border:1px solid var(--line);border-radius:10px;background:#ffffff}
+table.rut{width:100%;border-collapse:collapse;min-width:680px;background:#ffffff}
+table.rut th,table.rut td{border:1px solid var(--line);vertical-align:top;padding:0}
+table.rut th{background:#f8fafc;color:var(--ink);font-weight:600;padding:9px 8px;text-align:center;font-size:13px}
+table.rut th.hcol{width:118px;background:#eef2ff;color:#3730a3}
+.rut-time{width:100%;border:0;border-radius:0;background:#f8fafc;font-weight:600;font-size:12px;text-align:center;padding:10px 6px;color:#334155}
+.rut-cell{position:relative;min-height:76px;padding:6px;display:flex;flex-direction:column;gap:4px;background:#ffffff}
+.rut-ta{width:100%;flex:1;min-height:54px;border:0;background:transparent;resize:none;padding:2px 4px;font-size:12.5px;line-height:1.35;color:var(--ink);touch-action:pan-x pan-y}
+.rut-ta:focus{outline:1px dashed #94a3b8;border-radius:5px;background:#ffffffaa}
+.rut-tools{display:flex;justify-content:flex-end;align-items:center;gap:4px;opacity:.75}
+.rut-cell:hover .rut-tools,.rut-cell:focus-within .rut-tools{opacity:1}
+.rut-cp{width:20px;height:18px;padding:0;border:1px solid #cbd5e1;border-radius:5px;cursor:pointer;background:transparent}
+.rut-clr{border:0;background:#ffffffcc;color:var(--mute);font-size:11px;padding:0 5px;border-radius:5px;line-height:18px}
+.rut-clr:hover{color:var(--del)}
+.rut-delrow{border:0;background:transparent;color:var(--mute);font-size:12px;padding:0 4px}
+.rut-delrow:hover{color:var(--del)}
+
+/* Lienzo de nodos acelerado por GPU */
+#cv{position:relative;overflow:hidden;flex:1;touch-action:none;user-select:none;-webkit-user-select:none;border:1px solid var(--line);border-radius:10px;cursor:grab;background:#ffffff}
+#w{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+svg.l{position:absolute;overflow:visible;width:1px;height:1px;pointer-events:none}
+svg.l g{pointer-events:auto}
+.nd{position:absolute;width:220px;background:#ffffff;border:1px solid var(--line);border-top:4px solid;border-radius:10px;padding:6px 8px;box-shadow:0 2px 10px #1d24300d;cursor:default;will-change:transform;transform:translate3d(0,0,0)}
+.nd.en{box-shadow:0 0 0 2px #e6a42355}.nd.hecho{background:#f6faf7}
+.nd input,.nd textarea,.nd select{border-color:transparent;padding:2px 4px;font-size:12px;max-width:100%}.nd .t{font-weight:600;font-size:14px;width:100%}.nd textarea{width:100%;resize:none}
+.hd{display:flex;justify-content:space-between;cursor:move;color:var(--mute);touch-action:none;padding:4px 0}.hd button{border:0;padding:0 6px;background:transparent;font-size:14px}
+.port{position:absolute;right:-11px;top:28px;width:22px;height:22px;border-radius:50%;background:#ffffff;border:2px solid var(--acc);cursor:crosshair;touch-action:none}
+@media(max-width:600px){main{padding:10px}.cal>div{min-height:54px;padding:3px}header b{width:100%}}.nd.sel{outline:2px solid var(--acc)}#cv *{touch-action:none}
+dialog{border:1px solid var(--line);border-radius:12px;width:min(440px,94vw);padding:18px;background:#ffffff}dialog::backdrop{background:#1d243033}
+</style></head><body>
+<header><b>PlanMap</b><span id="nav"></span><span class="sp"></span><small id="stat"></small><button class="b-exp" onclick="exportar()">Exportar copia</button><button class="b-soft" onclick="file.click()">Importar</button><input type="file" id="file" accept=".json" hidden></header>
+<main id="m"></main><dialog id="dlg"></dialog>
+<script>
+const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9),ds=(d=new Date)=>d.toLocaleDateString('sv'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const N=(id,x,y,t,o={})=>({id,x,y,title:t,note:'',color:'',tag:'p',status:'pendiente',dueDate:'',collapsed:false,...o});
+function mk(name,titles){const nodes=titles.map((t,i)=>N('n'+i,i?360:60,i?40+(i-1)*180:40+(titles.length-2)*90,t));return{name,nodes,links:nodes.slice(1).map(n=>({id:'l'+n.id,from:'n0',to:n.id,label:''}))}}
+function clone(t,name){const map={};const nodes=t.nodes.map(n=>({...n,id:map[n.id]=uid()}));return{id:uid(),name,bg:t.bg||'#ffffff',grid:t.grid||'puntos',nodes,links:t.links.map(l=>({...l,id:uid(),from:map[l.from],to:map[l.to]}))}}
+const base=[mk('Planificación de proyecto',['Proyecto','Objetivos','Tareas','Entrega']),mk('Rutina semanal',['Mi semana','Lunes a viernes','Ejercicio','Descanso'])];
+const DAYS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const defaultRoutine=()=>({
+  weekend:false,
+  rows:[
+    {id:uid(),time:'08:00 - 09:00',cells:{}},
+    {id:uid(),time:'09:00 - 10:00',cells:{}},
+    {id:uid(),time:'10:00 - 11:00',cells:{}},
+    {id:uid(),time:'11:00 - 12:00',cells:{}},
+    {id:uid(),time:'12:00 - 13:00',cells:{}},
+    {id:uid(),time:'16:00 - 17:30',cells:{}}
+  ]
+});
+
+const dlg=$('#dlg'),file=$('#file');
+let S,view='hoy',month=new Date,V={x:20,y:20,z:1};
+try{S=JSON.parse(localStorage.planmap)}catch{}
+S=S||{tags:[{id:'e',n:'Estudios',c:'#2f54d4'},{id:'p',n:'Proyectos',c:'#8b4fd0'},{id:'s',n:'Personal',c:'#1f9d6b'},{id:'u',n:'Urgente',c:'#d9413f'}],events:[],boards:[clone(base[0],'Mi primer esquema')],tpl:[],log:{},routine:defaultRoutine()};
+if(!S.routine||!Array.isArray(S.routine.rows))S.routine=defaultRoutine();
+
+const col=n=>n.color||tag(n.tag).c;
+function norm(){[...S.boards,...S.tpl].forEach(b=>{b.nodes.forEach(n=>{for(const[a,k]of[['t','title'],['d','note'],['st','status'],['date','dueDate'],['col','collapsed']])if(a in n){n[k]=n[a];delete n[a]}n.color??=''});b.links.forEach(l=>{if('a'in l){l.from=l.a;l.to=l.b;l.label=l.l;delete l.a;delete l.b;delete l.l}})});if(!S.routine||!Array.isArray(S.routine.rows))S.routine=defaultRoutine()}
+const en=k=>{const d=new Date;d.setDate(d.getDate()+k);return ds(d)};
+let fresh=true;try{fresh=!localStorage.planmap}catch{}
+if(fresh){
+  const b=S.boards[0];S.demo=b.id;b.name='Ejemplo: proyecto';b.nodes[1].dueDate=en(0);b.nodes[1].status='en curso';b.nodes[2].dueDate=en(3);b.links[0].label='primero';
+  S.events.push({id:'demo1',date:en(0),title:'Ejemplo: repasar apuntes',tag:'e',done:false},{id:'demo2',date:en(2),title:'Ejemplo: entregar formulario',tag:'u',done:false});
+  S.routine.rows[0].cells[0]={text:'Repaso / Clase',bg:'#dbeafe'};
+  S.routine.rows[5].cells[0]={text:'Entreno + editar',bg:'#dcfce7'};
+}
+function sinEjemplos(){S.events=S.events.filter(e=>!e.id.startsWith('demo'));S.boards=S.boards.filter(b=>b.id!=S.demo);if(!S.boards.length)S.boards=[clone({nodes:[],links:[]},'Mi esquema')];S.cur=S.boards[0].id;delete S.demo;render()}
+norm();S.cur=S.cur||S.boards[0].id;
+const save=()=>{try{localStorage.planmap=JSON.stringify(S)}catch{}},B=()=>S.boards.find(b=>b.id==S.cur)||S.boards[0],tag=id=>S.tags.find(t=>t.id==id)||S.tags[0],opts=(a,v)=>a.map(([k,n])=>`<option value="${esc(k)}"${k==v?' selected':''}>${esc(n)}</option>`).join(''),tagOpts=v=>opts(S.tags.map(t=>[t.id,t.n]),v);
+const items=()=>[...S.events.map(e=>({...e,done:e.done,k:'e'})),...S.boards.flatMap(b=>b.nodes.filter(n=>n.dueDate).map(n=>({id:n.id,date:n.dueDate,title:n.title,tag:n.tag,done:n.status=='hecho',k:'n',b:b.id,bn:b.name}))),...S.boards.flatMap(b=>b.nodes.filter(n=>!n.dueDate&&n.tag=='u').map(n=>({id:n.id,date:'',title:n.title,tag:'u',done:n.status=='hecho',k:'n',b:b.id,bn:b.name})))];
+const row=i=>`<div class="it ${i.done?'done':''}" style="border-left-color:${esc(tag(i.tag).c)}"><input type="checkbox" ${i.done?'checked':''} onchange="toggle('${i.k}','${i.id}',this.checked)"><span>${esc(i.title)}<br><small>${esc(tag(i.tag).n)}${i.date?', '+i.date:''}${i.bn?', en '+esc(i.bn):''}</small></span>${i.k=='n'?`<button class="b-soft" onclick="ir('${i.b}','${i.id}')">Ver en esquema</button>`:`<button class="b-warn" onclick="editEv('${i.id}')">Editar</button><button class="b-del" onclick="delEv('${i.id}')">Borrar</button>`}</div>`;
+function count(done,was){if(done!=was){const d=ds();S.log[d]=Math.max(0,(S.log[d]||0)+(done?1:-1))}}
+function toggle(k,id,v){if(k=='e'){const e=S.events.find(e=>e.id==id);count(v,!!e.done);e.done=v}else{const n=S.boards.flatMap(b=>b.nodes).find(n=>n.id==id);count(v,n.status=='hecho');n.status=v?'hecho':'pendiente'}render();if(dlg.open)day(dlg.dataset.d)}
+function streak(){let d=new Date,s=0;if(!S.log[ds(d)])d.setDate(d.getDate()-1);while(S.log[ds(d)]){s++;d.setDate(d.getDate()-1)}return s}
+
+function render(){
+  save();
+  const tabs=[['hoy','Hoy'],['cal','Calendario'],['rut','Rutina'],['esq','Esquemas'],['tpl','Plantillas']];
+  $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="b-nav ${view==k?'on':''}" onclick="view='${k}';render()">${n}</button> `).join('');
+  $('#stat').textContent=`Racha: ${streak()} días`;
+  const m=$('#m');m.style.cssText='';
+  ({hoy,cal,rut,esq,tpl})[view](m);
+}
+
+function hoy(m){const t=ds(),a=items().filter(i=>i.date==t||(i.tag=='u'&&!i.done)||(i.date&&i.date<t&&!i.done));
+m.innerHTML=`<div class="wrap"><h2>${new Date().toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long'})}</h2><p>${a.filter(i=>i.done).length} de ${a.length} completadas</p>${S.demo?'<button class="b-del" onclick="sinEjemplos()">Borrar ejemplos</button>':''}${a.map(row).join('')||'<p>Nada pendiente. Añade algo desde el calendario o pon fecha a una casilla.</p>'}<h3>Progreso por etiqueta</h3>${S.tags.map(g=>{const x=[...S.events.filter(e=>e.tag==g.id).map(e=>e.done),...S.boards.flatMap(b=>b.nodes).filter(n=>n.tag==g.id).map(n=>n.status=='hecho')],h=x.filter(Boolean).length;return`<div class="row"><span style="width:90px">${esc(g.n)}</span><progress style="accent-color:${esc(g.c)}" max="${x.length||1}" value="${h}"></progress><small>${h}/${x.length}</small></div>`}).join('')}</div>`}
+
+function cal(m){const y=month.getFullYear(),mo=month.getMonth(),off=(new Date(y,mo,1).getDay()+6)%7,all=items();let h=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d=>`<div class="h">${d}</div>`).join('');
+for(let i=0;i<42;i++){const d=new Date(y,mo,1-off+i),k=ds(d);h+=`<div class="${d.getMonth()!=mo?'off':''} ${k==ds()?'now':''}" onclick="day('${k}')">${d.getDate()}${all.filter(x=>x.date==k).slice(0,4).map(x=>`<div class="bar" title="${esc(x.title)}" style="background:${esc(tag(x.tag).c)}"></div>`).join('')}${all.filter(x=>x.date==k).length>4?'<small>+'+(all.filter(x=>x.date==k).length-4)+'</small>':''}</div>`}
+m.innerHTML=`<div class="wrap"><div class="row"><button class="b-soft" onclick="mover(-1)">Anterior</button><button class="b-soft" onclick="mover(1)">Siguiente</button><h2>${month.toLocaleDateString('es',{month:'long',year:'numeric'})}</h2><span class="sp"></span><button class="b-exp" onclick="etiquetas()">Etiquetas</button></div><div class="cal">${h}</div></div>`}
+function mover(n){month=new Date(month.getFullYear(),month.getMonth()+n,1);render()}
+function modal(h){dlg.innerHTML=h+'<div class="row"><button class="b-soft" onclick="dlg.close()">Cerrar</button></div>';if(!dlg.open)dlg.showModal()}
+function day(d){dlg.dataset.d=d;modal(`<h3>${d}</h3>${items().filter(i=>i.date==d).map(row).join('')}<div class="row"><input id="et" placeholder="Nuevo evento o tarea"><select id="eg">${tagOpts()}</select><button class="pri" onclick="addEv('${d}')">Añadir</button></div>`)}
+function addEv(d){const t=$('#et').value.trim();if(!t)return;S.events.push({id:uid(),date:d,title:t,tag:$('#eg').value,done:false});render();day(d)}
+function delEv(id){const e=S.events.find(e=>e.id==id);S.events=S.events.filter(x=>x!=e);render();if(dlg.open)day(e.date)}
+function editEv(id){const e=S.events.find(e=>e.id==id);modal(`<h3>Editar evento</h3><div class="row"><input id="et" value="${esc(e.title)}"><input id="ed" type="date" value="${e.date}"><select id="eg">${tagOpts(e.tag)}</select><button class="pri" onclick="saveEv('${id}')">Guardar</button></div>`)}
+function saveEv(id){Object.assign(S.events.find(e=>e.id==id),{title:$('#et').value,date:$('#ed').value,tag:$('#eg').value});dlg.close();render()}
+function etiquetas(){modal('<h3>Etiquetas</h3>'+S.tags.map(t=>`<div class="row"><input type="color" value="${esc(t.c)}" onchange="tag('${t.id}').c=this.value;render()"><input value="${esc(t.n)}" onchange="tag('${t.id}').n=this.value;render()"></div>`).join('')+`<button class="b-ok" onclick="S.tags.push({id:uid(),n:'Nueva',c:'#d98a1f'});render();etiquetas()">Añadir etiqueta</button>`)}
+
+/* Apartado Rutina (tabla tipo horario escolar) */
+function rut(m){
+  const r=S.routine, days=r.weekend?DAYS:DAYS.slice(0,5);
+  m.innerHTML=`<div class="wrap">
+    <div class="row">
+      <h2>Rutina semanal</h2>
+      <span class="sp"></span>
+      <button class="b-ok" onclick="addRutRow()">+ Añadir fila</button>
+      <button class="b-soft" onclick="toggleWeekend()">${r.weekend?'Solo Lun–Vie':'Incluir Sáb–Dom'}</button>
+      <button class="b-del" onclick="clearRoutine()">Limpiar tabla</button>
+    </div>
+    <div class="rut-wrap"><table class="rut"><thead><tr><th class="hcol">Hora</th>${days.map(d=>`<th>${d}</th>`).join('')}<th style="width:36px"></th></tr></thead><tbody>
+    ${r.rows.map(rowObj=>`<tr>
+      <td><input class="rut-time" value="${esc(rowObj.time)}" onchange="setRutTime('${rowObj.id}',this.value)"></td>
+      ${days.map((_,di)=>{
+        const c=rowObj.cells[di]||{text:'',bg:''};
+        return `<td><div class="rut-cell" id="rc-${rowObj.id}-${di}" style="background:${esc(c.bg||'#ffffff')}">
+          <textarea class="rut-ta" placeholder="Tarea..." onchange="setRutCell('${rowObj.id}',${di},'text',this.value)">${esc(c.text||'')}</textarea>
+          <div class="rut-tools">
+            <input class="rut-cp" type="color" title="Color de fondo de casilla" value="${esc(c.bg||'#ffffff')}" oninput="setRutColorLive('${rowObj.id}',${di},this.value)" onchange="setRutCell('${rowObj.id}',${di},'bg',this.value)">
+            ${c.bg?`<button class="rut-clr" title="Quitar color" onclick="setRutCell('${rowObj.id}',${di},'bg','')">✕</button>`:''}
+          </div>
+        </div></td>`;
+      }).join('')}
+      <td style="text-align:center;vertical-align:middle"><button class="rut-delrow" title="Borrar fila" onclick="delRutRow('${rowObj.id}')">✕</button></td>
+    </tr>`).join('')}
+    </tbody></table></div>
+  </div>`;
+}
+function addRutRow(){S.routine.rows.push({id:uid(),time:'18:00 - 19:00',cells:{}});render()}
+function delRutRow(id){if(S.routine.rows.length<=1)return;S.routine.rows=S.routine.rows.filter(x=>x.id!=id);render()}
+function setRutTime(id,val){const rowObj=S.routine.rows.find(x=>x.id==id);if(rowObj){rowObj.time=val;save()}}
+function setRutColorLive(id,di,val){
+  const el=document.getElementById(`rc-${id}-${di}`);
+  if(el)el.style.background=val;
+}
+function setRutCell(id,di,k,val){
+  const rowObj=S.routine.rows.find(x=>x.id==id);if(!rowObj)return;
+  const cur=rowObj.cells[di]||{text:'',bg:''};
+  cur[k]=val;
+  rowObj.cells[di]=cur;
+  save();
+  if(k=='bg')render();
+}
+function toggleWeekend(){S.routine.weekend=!S.routine.weekend;render()}
+function clearRoutine(){if(confirm('¿Borrar todas las tareas y colores de la rutina?')){S.routine=defaultRoutine();render()}}
+
+function esq(m){const b=B();S.cur=b.id;m.style.cssText='display:flex;flex-direction:column;padding:10px;background:#ffffff;overflow:hidden';
+m.innerHTML=`<div class="row"><select onchange="S.cur=this.value;render()">${opts(S.boards.map(b=>[b.id,b.name]),b.id)}</select><button class="b-ok" onclick="nuevo()">Nuevo</button><button class="b-warn" onclick="renombrar()">Renombrar</button><button class="b-del" onclick="borrar()">Borrar</button><button class="pri" onclick="addNode()">Añadir casilla</button><select onchange="B().bg=this.value;render()">${opts([['#ffffff','Blanco'],['#f3f7ff','Azul suave'],['#f4faf4','Verde suave'],['#fff7f3','Melocotón'],['#f9f5ff','Lavanda']],b.bg)}</select><select onchange="B().grid=this.value;render()">${opts([['puntos','Puntos'],['lineas','Líneas'],['no','Sin rejilla']],b.grid)}</select><button class="b-soft" onclick="zoom(1.2)">+</button><button class="b-soft" onclick="zoom(1/1.2)">−</button><button class="b-warn" onclick="guardarTpl()">Guardar plantilla</button><button class="b-exp" onclick="svgOut()">SVG</button><button class="b-exp" onclick="svgOut(true)">PNG</button></div><div id="cv"><div id="w"></div></div>`;canvas()}
+function hidden(){const b=B(),h=new Set;b.nodes.filter(n=>n.collapsed).forEach(r=>{const q=[r.id],seen=new Set(q);while(q.length){const a=q.pop();b.links.filter(l=>l.from==a&&!seen.has(l.to)).forEach(l=>{seen.add(l.to);h.add(l.to);q.push(l.to)})}});return h}
+function canvas(){const h=hidden();$('#w').innerHTML='<svg class="l"></svg>'+B().nodes.filter(n=>!h.has(n.id)).map(n=>{const c=(k)=>`onchange="set('${n.id}','${k}',this.value)"`,kids=B().links.some(l=>l.from==n.id);return`<div class="nd ${n.status=='en curso'?'en':n.status}" data-id="${n.id}" style="transform:translate3d(${n.x}px,${n.y}px,0);border-top-color:${esc(col(n))}"><div class="hd"><span>⠿ ${n.dueDate?'📅 '+n.dueDate:''}</span><span>${kids?`<button title="Colapsar o expandir" onclick="set('${n.id}','collapsed',${!n.collapsed})">${n.collapsed?'Expandir':'Colapsar'}</button>`:''}<button title="Borrar casilla" onclick="delNode('${n.id}')">✕</button></span></div><input class="t" value="${esc(n.title)}" ${c('title')}><textarea rows="2" placeholder="Descripción" ${c('note')}>${esc(n.note)}</textarea><select ${c('status')}>${opts([['pendiente','Pendiente'],['en curso','En curso'],['hecho','Hecho']],n.status)}</select><select ${c('tag')}>${tagOpts(n.tag)}</select><input type="date" value="${n.dueDate}" ${c('dueDate')}><input type="color" title="Color de acento" value="${esc(col(n))}" ${c('color')} style="width:30px;height:22px;padding:0"><i class="port" title="Arrastra hasta otra casilla"></i></div>`}).join('');pos()}
+function pos(){const cv=$('#cv'),b=B(),g=24*V.z;cv.style.background=b.bg;if(b.grid!='no'){cv.style.backgroundImage=b.grid=='puntos'?'radial-gradient(#ccd1da 1px,transparent 1px)':'linear-gradient(#e9ebef 1px,transparent 1px),linear-gradient(90deg,#e9ebef 1px,transparent 1px)';cv.style.backgroundSize=`${g}px ${g}px`;cv.style.backgroundPosition=`${V.x}px ${V.y}px`}$('#w').style.transform=`translate3d(${V.x}px,${V.y}px,0) scale(${V.z})`;lines()}
+const curve=(x,y,X,Y)=>`M${x} ${y}C${x+70} ${y} ${X-70} ${Y} ${X} ${Y}`,node=id=>B().nodes.find(n=>n.id==id);
+function lines(temp=''){$('svg.l').innerHTML=B().links.map(l=>{const a=node(l.from),b=node(l.to),h=hidden();if(!a||!b||h.has(a.id)||h.has(b.id))return'';const d=curve(a.x+220,a.y+38,b.x,b.y+38);return`<g data-l="${l.id}" style="cursor:pointer"><path d="${d}" fill="none" stroke="transparent" stroke-width="16"/><path d="${d}" fill="none" stroke="#9aa3b2" stroke-width="2"/><text x="${(a.x+220+b.x)/2}" y="${(a.y+b.y)/2+32}" text-anchor="middle" font-size="12">${esc(l.label)}</text></g>`}).join('')+temp}
+function set(id,k,v){const n=node(id);if(k=='status')count(v=='hecho',n.status=='hecho');n[k]=v;if(k=='tag')n.color='';save();if(k!='title'&&k!='note')render()}
+function addNode(x,y){const c=$('#cv');x??=(c.clientWidth/2-V.x)/V.z-110;y??=(c.clientHeight/2-V.y)/V.z-60;B().nodes.push(N(uid(),x,y,'Nueva casilla'));render()}
+function delNode(id){const b=B();b.nodes=b.nodes.filter(n=>n.id!=id);b.links=b.links.filter(l=>l.from!=id&&l.to!=id);render()}
+function zoom(f){const c=$('#cv'),x=c.clientWidth/2,y=c.clientHeight/2,z=Math.min(2,Math.max(.3,V.z*f));f=z/V.z;V={x:x-(x-V.x)*f,y:y-(y-V.y)*f,z};pos()}
+function linkModal(id){const l=B().links.find(l=>l.id==id);modal(`<h3>Línea</h3><div class="row"><input placeholder="Etiqueta" value="${esc(l.label)}" onchange="B().links.find(l=>l.id=='${id}').label=this.value;render()"><button class="b-del" onclick="B().links=B().links.filter(l=>l.id!='${id}');dlg.close();render()">Eliminar línea</button></div>`)}
+const at=e=>{const r=$('#cv').getBoundingClientRect();return[(e.clientX-r.left-V.x)/V.z,(e.clientY-r.top-V.y)/V.z]};
+
+// Arrastrado fluido con requestAnimationFrame + pointer capture para móviles
+let sel,raf=0;
+document.addEventListener('pointerdown',e=>{
+  const cv=e.target.closest('#cv');if(!cv||!e.isPrimary)return;
+  const linea=e.target.closest('[data-l]'),tactil=e.pointerType!='mouse';
+  if(linea&&!tactil)return;
+  const el=e.target.closest('.nd');sel=el?.dataset.id;
+  document.querySelectorAll('.nd').forEach(x=>x.classList.toggle('sel',x==el));
+  const port=e.target.matches('.port'),hd=e.target.closest('.hd');
+  if(hd&&e.target.closest('button'))return;
+  // Con el dedo sobre una casilla o una línea: un toque funciona normal y deslizar mueve la vista
+  const suave=tactil&&(linea||(el&&!port&&!hd));
+  if(el&&!port&&!hd&&!suave)return;
+  const targetCap=port?e.target:(hd||cv);
+  const capturar=()=>{
+    if(document.activeElement)document.activeElement.blur();
+    try{targetCap.setPointerCapture(e.pointerId)}catch{}
+  };
+  if(!suave){e.preventDefault();capturar()}
+  let moviendo=!suave;
+  const n=!suave&&el&&node(el.dataset.id),sx=e.clientX,sy=e.clientY,o=n?{x:n.x,y:n.y}:{...V};
+  let lastE=e;
+  const update=()=>{
+    raf=0;
+    const dx=lastE.clientX-sx,dy=lastE.clientY-sy;
+    if(port){
+      const[x,y]=at(lastE);
+      lines(`<path d="${curve(n.x+220,n.y+38,x,y)}" fill="none" stroke="#2f54d4" stroke-width="2"/>`);
+    }else if(n){
+      n.x=o.x+dx/V.z;n.y=o.y+dy/V.z;
+      el.style.transform=`translate3d(${n.x}px,${n.y}px,0)`;
+      lines();
+    }else{
+      V.x=o.x+dx;V.y=o.y+dy;
+      pos();
+    }
+  };
+  const mv=ev=>{
+    if(ev.pointerId!=e.pointerId)return;
+    if(!moviendo){
+      if(Math.hypot(ev.clientX-sx,ev.clientY-sy)<8)return;
+      moviendo=true;capturar();
+    }
+    lastE=ev;if(!raf)raf=requestAnimationFrame(update);
+  };
+  const up=ev=>{
+    if(ev.pointerId!=e.pointerId)return;
+    if(raf){cancelAnimationFrame(raf);raf=0}
+    targetCap.removeEventListener('pointermove',mv);
+    targetCap.removeEventListener('pointerup',up);
+    targetCap.removeEventListener('pointercancel',up);
+    try{targetCap.releasePointerCapture(ev.pointerId)}catch{}
+    if(port){
+      const t=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.nd')?.dataset.id;
+      if(t&&t!=n.id&&!B().links.some(l=>l.from==n.id&&l.to==t))B().links.push({id:uid(),from:n.id,to:t,label:''});
+      canvas();
+    }
+    save();
+  };
+  targetCap.addEventListener('pointermove',mv);
+  targetCap.addEventListener('pointerup',up);
+  targetCap.addEventListener('pointercancel',up);
+});
+
+document.addEventListener('click',e=>{const l=e.target.closest('#cv [data-l]');if(l)linkModal(l.dataset.l)});
+
+document.addEventListener('keydown',e=>{if(dlg.open||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,textarea,select'))return;const v={1:'hoy',2:'cal',3:'rut',4:'esq',5:'tpl'}[e.key];if(v){view=v;return render()}if(view!='esq')return;if((e.key=='Delete'||e.key=='Backspace')&&sel){e.preventDefault();delNode(sel);sel=null}else if(e.key.toLowerCase()=='n')addNode();else if(e.key=='+')zoom(1.2);else if(e.key=='-')zoom(1/1.2)});
+document.addEventListener('dblclick',e=>{if(e.target.id=='cv'){const[x,y]=at(e);addNode(x,y)}});
+document.addEventListener('wheel',e=>{if(e.target.closest('#cv')){e.preventDefault();zoom(e.deltaY<0?1.1:1/1.1)}},{passive:false});
+function ir(b,id){dlg.close();S.cur=b;view='esq';B().nodes.forEach(n=>n.collapsed=false);const n=node(id);V={x:200-n.x,y:150-n.y,z:1};render()}
+function nuevo(){const n=prompt('Nombre del esquema');if(n){const b=clone({nodes:[],links:[]},n);S.boards.push(b);S.cur=b.id;render()}}
+function renombrar(){const n=prompt('Nuevo nombre',B().name);if(n){B().name=n;render()}}
+function borrar(){if(S.boards.length>1&&confirm('¿Borrar este esquema?')){S.boards=S.boards.filter(b=>b.id!=S.cur);S.cur=S.boards[0].id;render()}}
+function guardarTpl(){const n=prompt('Nombre de la plantilla',B().name);if(n){const t=clone(B(),n);t.nodes.forEach(x=>{x.dueDate='';x.status='pendiente'});S.tpl.push(t);render()}}
+function tpl(m){m.innerHTML='<div class="wrap"><h2>Plantillas</h2>'+[...base,...S.tpl].map((t,i)=>`<div class="it" style="border-left-color:var(--acc)"><span>${esc(t.name)}<br><small>${t.nodes.length} casillas</small></span><button class="pri" onclick="usar(${i})">Crear esquema</button>${i>1?`<button class="b-del" onclick="S.tpl.splice(${i-2},1);render()">Borrar</button>`:''}</div>`).join('')+'</div>'}
+function usar(i){const t=[...base,...S.tpl][i],b=clone(t,t.name);S.boards.push(b);S.cur=b.id;view='esq';render()}
+function down(text,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+function exportar(){down(JSON.stringify(S),`planmap-${ds()}.json`,'application/json')}
+file.onchange=async()=>{try{const d=JSON.parse(await file.files[0].text());if(!d.boards?.length||!d.events||!d.tags||!d.log||!d.tpl)throw 0;if(confirm('Se reemplazarán tus datos actuales. ¿Continuar?')){S=d;norm();render()}}catch{alert('Ese archivo no es una copia válida de PlanMap.')}file.value=''};
+function svgOut(png){const b=B();if(!b.nodes.length)return;const X=Math.min(...b.nodes.map(n=>n.x))-30,Y=Math.min(...b.nodes.map(n=>n.y))-30,W=Math.max(...b.nodes.map(n=>n.x))+250-X,H=Math.max(...b.nodes.map(n=>n.y))+110-Y;
+const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${X} ${Y} ${W} ${H}" width="${W}" height="${H}" font-family="sans-serif"><rect x="${X}" y="${Y}" width="${W}" height="${H}" fill="${esc(b.bg)}"/>${b.links.map(l=>{const a=node(l.from),c=node(l.to);return`<path d="${curve(a.x+220,a.y+38,c.x,c.y+38)}" fill="none" stroke="#9aa3b2" stroke-width="2"/><text x="${(a.x+220+c.x)/2}" y="${(a.y+c.y)/2+32}" font-size="12" text-anchor="middle">${esc(l.label)}</text>`}).join('')}${b.nodes.map(n=>`<g transform="translate(${n.x} ${n.y})"><rect width="220" height="76" rx="10" fill="#fff" stroke="${esc(col(n))}" stroke-width="2"/><text x="12" y="26" font-weight="bold" font-size="14">${esc(n.title.slice(0,26))}</text><text x="12" y="46" font-size="12">${esc(n.note.slice(0,32))}</text><text x="12" y="65" font-size="11" fill="#717a89">${n.status} ${n.dueDate}</text></g>`).join('')}</svg>`;if(!png)return down(svg,'esquema.svg','image/svg+xml');const i=new Image;i.onload=()=>{const c=document.createElement('canvas');c.width=W*2;c.height=H*2;c.getContext('2d').drawImage(i,0,0,W*2,H*2);const a=document.createElement('a');a.href=c.toDataURL();a.download='esquema.png';a.click()};i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
+render();
+</script></body></html>
